@@ -1,0 +1,60 @@
+name: NLC India Job Alert
+
+on:
+  schedule:
+    # Runs 3 times a day (IST = UTC+5:30)
+    # 8:00 AM IST  = 02:30 UTC
+    # 1:00 PM IST  = 07:30 UTC
+    # 7:00 PM IST  = 13:30 UTC
+    - cron: "30 2 * * *"
+    - cron: "30 7 * * *"
+    - cron: "30 13 * * *"
+
+  # Also allow manual trigger from GitHub UI
+  workflow_dispatch:
+
+jobs:
+  check-jobs:
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Checkout repo ──────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Restore job cache (seen_jobs.json) ─────────────────────────────
+      - name: Restore job cache
+        uses: actions/cache@v4
+        with:
+          path: seen_jobs.json
+          key: nlc-seen-jobs-${{ github.run_id }}
+          restore-keys: |
+            nlc-seen-jobs-
+
+      # ── 3. Set up Python ──────────────────────────────────────────────────
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # ── 4. Install dependencies ───────────────────────────────────────────
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # ── 5. Run the alert script ───────────────────────────────────────────
+      - name: Run NLC Job Alert
+        env:
+          TWILIO_ACCOUNT_SID:    ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN:     ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_WHATSAPP_FROM:  ${{ secrets.TWILIO_WHATSAPP_FROM }}
+          ALERT_TO_RAMPRASATH:   ${{ secrets.ALERT_TO_RAMPRASATH }}
+          ALERT_TO_FAMILY:       ${{ secrets.ALERT_TO_FAMILY }}
+        run: python nlc_job_alert.py
+
+      # ── 6. Save updated cache ─────────────────────────────────────────────
+      - name: Save job cache
+        uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: seen_jobs.json
+          key: nlc-seen-jobs-${{ github.run_id }}
